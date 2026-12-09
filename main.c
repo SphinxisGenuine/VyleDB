@@ -2,13 +2,29 @@
 #include <stdlib.h>
 #include <string.h>
 #include <time.h>
+struct bitcask
+{
+    char key[255];
+    long file_postion;
+};
+struct bitcask arr[1000000];
+int arr_count = 0;
 int put(char key[], char value[])
 {
     FILE *fptr = fopen("mydbfile.txt", "a");
+
     if (fptr == NULL)
     {
         perror("Error");
         return 1;
+    }
+    fseek(fptr, 0, SEEK_END);
+    long curr = ftell(fptr);
+    if (arr_count < 1000000)
+    {
+        snprintf(arr[arr_count].key, sizeof(arr[arr_count].key), "%s", key);
+        arr[arr_count].file_postion = curr;
+        arr_count++;
     }
     fprintf(fptr, "%s %s\n", key, value);
     fclose(fptr);
@@ -26,15 +42,26 @@ int get(char key[])
     char buf[255], k[255], v[255];
     char latest[255] = "";
     int found = 0;
-    while (fgets(buf, 255, fptr))
+
+    long pos = -1;
+    for (int i = arr_count - 1; i >= 0; i--)
     {
-        if ((sscanf(buf, "%254s %254s", k, v) == 2) && strcmp(key, k) == 0)
+        if (strcmp(arr[i].key, key) == 0)
+        {
+            pos = arr[i].file_postion;
+            break;
+        }
+    }
+
+    if (pos != -1 && fseek(fptr, pos, SEEK_SET) == 0)
+    {
+        if (fgets(buf, sizeof(buf), fptr) && sscanf(buf, "%254s %254s", k, v) == 2)
         {
             strcpy(latest, v);
             found = 1;
         }
-        // break the words and wanna get key
     }
+
     fclose(fptr);
 
     if (found)
@@ -48,9 +75,10 @@ int get(char key[])
     printf("Key not found\n");
     return 1;
 }
-void putm(){
+void putmillion()
+{
     FILE *fptr = fopen("mydbfile.txt", "a");
-    int d ;
+    int d;
     for (int i = 0; i < 1000000; i++)
     {
         char str[50];
@@ -59,7 +87,7 @@ void putm(){
         sprintf(str, "%f", i * 0.5342);
         fprintf(fptr, "%s %s\n", str2, str);
     }
-    
+
     fclose(fptr);
 }
 int main(int argc, char *argv[])
@@ -70,14 +98,14 @@ int main(int argc, char *argv[])
     clock_t start = clock();
     int d;
 
- 
-//  putm();
- 
-    {    char str3[50];
+    //  putm();
 
-    sprintf(str3, "%d", 999999);
-    d=get(str3);
-}
+    {
+        char str3[50];
+
+        sprintf(str3, "%d", 999999);
+        d = get(str3);
+    }
     clock_t end = clock();
     double elapsed = (double)(end - start) / CLOCKS_PER_SEC;
     printf("Time taken for puts: %.3f seconds\n", elapsed);
